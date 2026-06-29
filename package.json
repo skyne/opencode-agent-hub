@@ -1,12 +1,16 @@
 {
   "name": "opencode-agent-hub",
   "version": "0.1.0",
+  "description": "Multi-agent collaboration hub — WebSocket coordination, task delegation, agent-to-agent messaging",
   "type": "module",
   "scripts": {
     "dev": "bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
+    "build": "bun build src/index.ts --outdir dist",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy": "docker compose up --build -d",
+    "cli": "bash scripts/hub.sh"
   },
   "dependencies": {
     "hono": "^4.7.5",

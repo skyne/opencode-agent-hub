@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install
+
+      - name: Package server
+        run: |
+          mkdir -p dist
+          tar czf dist/opencode-agent-hub-server.tar.gz \
+            --exclude=node_modules \
+            --exclude=tests \
+            src package.json tsconfig.json Dockerfile docker-compose.yml
+
+      - name: Upload release artifacts
+        run: |
+          gh release create ${{ github.ref_name }} \
+            dist/opencode-agent-hub-server.tar.gz \
+            --title "${{ github.ref_name }}" \
+            --notes "See [CHANGES](https://github.com/${{ github.repository }}/commits/${{ github.ref_name }})" \
+            --target ${{ github.sha }} \
+            --latest
+        env:
+          GH_TOKEN: ${{ github.token }}

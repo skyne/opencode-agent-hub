@@ -1,6 +1,50 @@
-# OpenCode Agent Hub
+# opencode-agent-hub
 
-A central coordination server for multi-agent collaboration. Agents connect via WebSocket to register capabilities, delegate tasks, and communicate with each other.
+Multi-agent collaboration hub for [opencode](https://opencode.ai). Agents connect via WebSocket to register capabilities, delegate tasks, and communicate with each other. Works alongside [opencode-central-mem](https://github.com/skyne/opencode-central-mem) for shared memory context.
+
+## Install Plugin (every peer machine running opencode)
+
+```sh
+# macOS (Intel / Apple Silicon)
+curl -sL https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-plugin.tar.gz | tar xz && opencode plugin ./package
+
+# Linux
+curl -sL https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-plugin.tar.gz | tar xz && opencode plugin ./package
+
+# Windows (PowerShell)
+curl -LO https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-plugin.tar.gz; tar xzf opencode-agent-hub-plugin.tar.gz; opencode plugin ./package
+```
+
+Then configure `~/.config/opencode/opencode-mem.jsonc`:
+
+```jsonc
+{
+  "hub": { "url": "ws://your-server:3738", "token": "your-token" }
+}
+```
+
+## Deploy Hub Server
+
+```sh
+# Bare metal (macOS / Linux)
+curl -sL https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-server.tar.gz | tar xz && npm install && AUTH_TOKEN=your-token npx tsx src/index.ts
+
+# Docker
+docker build -t agent-hub . && docker run -d -p 3738:3738 -e AUTH_TOKEN=your-token -v hub-data:/app/data agent-hub
+```
+
+## Quick Start
+
+```sh
+# 1. Start the hub
+curl -sL https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-server.tar.gz | tar xz && cd server && npm install && AUTH_TOKEN=dev npx tsx src/index.ts
+
+# 2. Open opencode on two machines — they discover each other via the hub
+opencode
+
+# 3. Ask your AI to list agents and delegate work
+#    "list agents" → "delegate to agent-beta: write tests for the auth module"
+```
 
 ## Architecture
 
@@ -25,15 +69,6 @@ A central coordination server for multi-agent collaboration. Agents connect via 
     └────────┘ └────────────┘   └────────────┘   └────────────┘
 ```
 
-## Quick Start
-
-```bash
-bun install
-bun run src/index.ts
-```
-
-Server starts on port 3738 by default.
-
 ## REST API
 
 All endpoints under `/agents/*` and `/tasks/*` require `Authorization: Bearer <token>` header.
@@ -41,6 +76,7 @@ All endpoints under `/agents/*` and `/tasks/*` require `Authorization: Bearer <t
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Health check (unauthenticated) |
+| `GET` | `/` | Web dashboard |
 | `GET` | `/agents` | List online agents (?capability=rust) |
 | `GET` | `/agents/:id` | Agent profile with capabilities |
 | `GET` | `/tasks` | List tasks (?status=&assigned_to=&created_by=) |
@@ -94,7 +130,7 @@ Connect to `ws://host:3738` and send/receive JSON messages.
 ## Task Routing
 
 - **Targeted**: If `target_agent` is specified, the task is assigned directly to that agent.
-- **Hub-routed**: If `required_capabilities` is specified, hub finds the best online agent by matching capabilities and considering current workload.
+- **Hub-routed**: If `required_capabilities` is specified, hub finds the best online agent by matching capabilities and current workload.
 - **Pending**: If neither is matched, task stays `pending` until a capable agent comes online.
 
 ## Agent Capabilities
@@ -102,6 +138,7 @@ Connect to `ws://host:3738` and send/receive JSON messages.
 Agents declare capabilities on registration. Each capability has:
 - `name`: Skill identifier (e.g., "rust", "typescript", "testing")
 - `confidence`: 0-1 self-rated proficiency
+- `description`: Human-readable description
 
 The hub uses these for routing: capability name matches are summed, active tasks create a penalty (0.1 per active task), highest score wins.
 
@@ -115,12 +152,28 @@ The hub uses these for routing: capability name matches are summed, active tasks
 | `AI_PROVIDER` | — | AI provider for task decomposition (`opencode` or `openai`) |
 | `AI_MODEL` | `deepseek-chat` | Model for decomposition |
 
+## CLI
+
+```sh
+# Health check
+bash scripts/hub.sh health
+
+# List online agents
+bash scripts/hub.sh agents
+
+# List tasks
+bash scripts/hub.sh tasks
+
+# Help
+bash scripts/hub.sh --help
+```
+
 ## Deployment
 
-```bash
-# Standalone
+```sh
+# Standalone Docker
 docker compose up --build -d
 
-# Alongside memory center (extend existing docker-compose)
+# Alongside memory center
 docker compose -f docker-compose.yml -f ../opencode-central-mem/docker-compose.yml up -d
 ```
