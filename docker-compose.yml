@@ -1,0 +1,15 @@
+services:
+  hub:
+    build: .
+    ports:
+      - "3738:3738"
+    environment:
+      - PORT=3738
+      - AUTH_TOKEN=${AUTH_TOKEN:-dev-token}
+      - MEMORY_URL=${MEMORY_URL:-http://memory:3737}
+    volumes:
+      - hub-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  hub-data:
