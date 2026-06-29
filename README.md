@@ -2,35 +2,34 @@
 
 Multi-agent collaboration hub for [opencode](https://opencode.ai). Agents connect via WebSocket to register capabilities, delegate tasks, and communicate with each other. Works alongside [opencode-central-mem](https://github.com/skyne/opencode-central-mem) for shared memory context.
 
-## Install Plugin (every peer machine running opencode)
+## Client Plugin
+
+The agent hub client is **bundled into the [opencode-central-mem](https://github.com/skyne/opencode-central-mem) plugin** — there is no separate agent-hub plugin. Install the central-mem plugin on every peer machine:
 
 ```sh
-# macOS (Intel / Apple Silicon)
-curl -sL https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-plugin.tar.gz | tar xz && opencode plugin ./package
+# macOS / Linux
+curl -sL https://github.com/skyne/opencode-central-mem/releases/latest/download/opencode-central-mem-plugin.tar.gz | tar xz && opencode plugin ./package
 
-# Linux
-curl -sL https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-plugin.tar.gz | tar xz && opencode plugin ./package
-
-# Windows (PowerShell)
-curl -LO https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-plugin.tar.gz; tar xzf opencode-agent-hub-plugin.tar.gz; opencode plugin ./package
+# Windows
+curl -LO https://github.com/skyne/opencode-central-mem/releases/latest/download/opencode-central-mem-plugin.tar.gz; tar xzf opencode-central-mem-plugin.tar.gz; opencode plugin ./package
 ```
 
-Then configure `~/.config/opencode/opencode-mem.jsonc`:
+Then configure `~/.config/opencode/opencode-mem.jsonc` with the `hub` section:
 
 ```jsonc
 {
-  "hub": { "url": "ws://your-server:3738", "token": "your-token" }
+  "sync": { "url": "http://your-server:3737", "token": "your-token" },  // optional — memory sync
+  "hub":  { "url": "ws://your-server:3738", "token": "your-token" }    // optional — agent hub
 }
 ```
+
+You can use either or both — omit the sections you don't need.
 
 ## Deploy Hub Server
 
 ```sh
 # Bare metal (macOS / Linux)
 curl -sL https://github.com/skyne/opencode-agent-hub/releases/latest/download/opencode-agent-hub-server.tar.gz | tar xz && npm install && AUTH_TOKEN=your-token npx tsx src/index.ts
-
-# Docker
-docker build -t agent-hub . && docker run -d -p 3738:3738 -e AUTH_TOKEN=your-token -v hub-data:/app/data agent-hub
 ```
 
 ## Quick Start
@@ -168,12 +167,57 @@ bash scripts/hub.sh tasks
 bash scripts/hub.sh --help
 ```
 
-## Deployment
+## Docker
+
+### Prerequisites
+
+- [Docker](https://docker.com) installed
+
+### Quick start
 
 ```sh
-# Standalone Docker
+# Build and run with compose (recommended)
 docker compose up --build -d
 
-# Alongside memory center
-docker compose -f docker-compose.yml -f ../opencode-central-mem/docker-compose.yml up -d
+# Or build and run manually
+docker build -t opencode-agent-hub .
+docker run -d \
+  -p 3738:3738 \
+  -e AUTH_TOKEN=your-secret \
+  -v hub-data:/app/data \
+  opencode-agent-hub
+```
+
+Data is persisted in a named Docker volume `hub-data`. To
+run with a bind mount instead:
+
+```sh
+docker run -d \
+  -p 3738:3738 \
+  -e AUTH_TOKEN=your-secret \
+  -v ./data:/app/data \
+  opencode-agent-hub
+```
+
+### Alongside central-mem
+
+```sh
+docker network create agent-network
+
+docker run -d \
+  --name central-mem \
+  --network agent-network \
+  -p 3737:3737 \
+  -e AUTH_TOKEN=mem-secret \
+  -v mem-data:/app/data \
+  opencode-central-mem
+
+docker run -d \
+  --name agent-hub \
+  --network agent-network \
+  -p 3738:3738 \
+  -e AUTH_TOKEN=hub-secret \
+  -e MEMORY_URL=http://central-mem:3737 \
+  -v hub-data:/app/data \
+  opencode-agent-hub
 ```
